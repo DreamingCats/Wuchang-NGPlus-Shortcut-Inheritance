@@ -1,0 +1,19 @@
+# Publishable files only. Keep local research outside this repository.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/README.zh-CN.md
+!/LICENSE
+!/CHANGELOG.md
+!/docs/
+!/docs/transition.md
+!/docs/TECHNICAL_REPORT_zh-CN.md
+!/NGPlusShortcutInheritance/
+!/NGPlusShortcutInheritance/enabled.txt
+!/NGPlusShortcutInheritance/Scripts/
+!/NGPlusShortcutInheritance/Scripts/**/
+!/NGPlusShortcutInheritance/Scripts/**/*.lua
+!/tests/
+!/tests/**/
+!/tests/**/*.lua
