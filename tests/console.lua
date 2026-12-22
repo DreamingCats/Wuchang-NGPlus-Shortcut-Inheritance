@@ -15,6 +15,11 @@ function executor:GetSlotValue(slot, key, out)
     reads=reads+1
     if slot=="newgameplus" and key=="count" then out.Value={ToString=function() return cycle end}
     elseif slot=="restart" and key=="mapslevelchapter" then out.Value="1"
+    elseif slot=="levelsave_chapter1_dgong_logic$persist" and not key:match("^bp_door") then
+        if key=="bp_woodenelevator3.bp_woodenelevator3" then out.Value="down"
+        elseif key:match("^bp_ladder_child%.") then out.Value="true"
+        elseif key=="bp_woodenexternalpushrod6.bp_woodenexternalpushrod6" then out.Value="open"
+        else out.Value="" end
     elseif slot=="levelsave_chapter1_pyuan_logic$persist" then
         if key=="bp_doorzhong1.statu_use" then out.Value="used"
         elseif key=="bp_doorzhong2.statu_use" then out.Value=""
@@ -67,6 +72,16 @@ assert(not s:find("shuwang") and not s:find("Puzzles") and not s:find("WuMen"))
 s=query("all")
 local _, n=s:gsub("/bp_","")
 assert(n==23)
+assert(not s:find("bp_jgq_01"))
+assert(not s:find("tangw 梯子 bp_ladder_child1"))
+has(s,"dgong 电梯 bp_woodenelevator3 保存=down")
+assert(not s:find("bp_woodenelevator2"))
+has(s,"dgong 外部拉杆 bp_woodenexternalpushrod6 保存=open")
+local approved=query("eligible")
+has(approved,"白名单字段数=14")
+has(approved,"CH2 jisik bp_ladder_child")
+assert(not approved:find("CH5 ") and not approved:find("CH3 "))
+assert(not approved:find("bp_jgq") and not approved:find("CH4 ") and not approved:find("CH1 pyuan bp_doorzhong1"))
 chapter=2
 s=query()
 has(s,"章节=2")

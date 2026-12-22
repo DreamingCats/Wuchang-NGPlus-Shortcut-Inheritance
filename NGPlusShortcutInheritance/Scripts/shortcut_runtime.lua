@@ -1,5 +1,9 @@
 -- Xbox PC 1.13.2.0. Use the game's save executor only during a witnessed reset.
-local catalog = require("shortcut_catalog")
+local settings = require("shortcut_settings")
+local fields = {}
+for _,f in ipairs(require("shortcut_fields")) do
+    if settings[f.kind]==true then fields[#fields+1]=f end
+end
 local bag = "beibao_specialitem"
 local root = "/Script/GameSaver.GameSaveExecutor:"
 local cleanup = "/Game/DynamicCombatSystem/Blueprints/Online/DCSGameState.DCSGameState_C:RemoveItemByNewGamePlus"
@@ -35,15 +39,12 @@ local function inventory(e)
     return {targetarray=ids,number=numbers}
 end
 local function snapshot(e,count)
-    local save={newgameplus={count=count},[bag]=inventory(e)}
-    for area,entries in pairs(catalog) do
-        local slot="levelsave_chapter1_"..area.."_logic$persist"
-        local section={}
-        for _,entry in ipairs(entries) do
-            local field=entry[1]..".statu_use"
-            section[field]=read(e,slot,field)
-        end
-        save[slot]=section
+    local save={newgameplus={count=count}}
+    if settings.keys==true then save[bag]=inventory(e) end
+    for _,f in ipairs(fields) do
+        local section=save[f.slot] or {}
+        section[f.key]=read(e,f.slot,f.key)
+        save[f.slot]=section
     end
     return save
 end
@@ -62,24 +63,23 @@ local function putBag(e,data)
 end
 local function apply(e,fresh,result)
     local undo={}
-    local doors,keys=0,0
+    local changed={doors=0,ladders=0,lifts=0,controls=0,bridges=0}
+    local keys=0
     local ok,err=pcall(function()
         local old,new=fresh[bag],result[bag]
-        if not same(old.number,new.number) or not same(old.targetarray,new.targetarray) then
+        if settings.keys==true and (not same(old.number,new.number) or not same(old.targetarray,new.targetarray)) then
             undo[#undo+1]=function() putBag(e,old) end
             putBag(e,new)
             for id,n in pairs(new.number) do if old.number[id]~=n then keys=keys+1 end end
         end
-        for area in pairs(catalog) do
-            local slot="levelsave_chapter1_"..area.."_logic$persist"
-            for field,v in pairs(result[slot]) do
-                local prior=fresh[slot][field]
-                if v=="used" and prior~=v then
-                    undo[#undo+1]=function() e:UpdateSlotValue(slot,field,prior,false) end
-                    e:UpdateSlotValue(slot,field,v,false)
-                    assert(read(e,slot,field)==v,"door readback failed")
-                    doors=doors+1
-                end
+        for _,f in ipairs(fields) do
+            local slot,field=f.slot,f.key
+            local prior,v=fresh[slot][field],result[slot][field]
+            if prior~=v and f.values[v] then
+                undo[#undo+1]=function() e:UpdateSlotValue(slot,field,prior,false) end
+                e:UpdateSlotValue(slot,field,v,false)
+                assert(read(e,slot,field)==v,"readback failed: "..f.area.."/"..f.name)
+                changed[f.kind]=changed[f.kind]+1
             end
         end
     end)
@@ -89,9 +89,19 @@ local function apply(e,fresh,result)
         end
         error(err)
     end
-    log(("executor verified doors=%d keys=%d pending native save"):format(doors,keys))
+    log(("executor verified doors=%d keys=%d ladders=%d lifts=%d controls=%d bridges=%d pending native save")
+        :format(changed.doors,keys,changed.ladders,changed.lifts,changed.controls,changed.bridges))
 end
 local function install()
+    local switches={}
+    for _,name in ipairs({"keys","doors","ladders","lifts","controls","bridges"}) do
+        switches[#switches+1]=name.."="..(settings[name]==true and "on" or "off")
+    end
+    log("conservative chapters=1,2,3,5 "..table.concat(switches," "))
+    if #fields==0 and settings.keys~=true then
+        log("all inheritance disabled")
+        return
+    end
     local session=require("shortcut_session").new()
     local attempt,enabled,cleanupInstalled,tradeInstalled
     local function cancel()
@@ -187,6 +197,6 @@ local function install()
     RegisterHook(root.."UpdateSaveFileByNewGamePlus",guard(resetBegin),guard(resetEnd))
     RegisterHook(root.."UpdateSlotValue",guard(capture))
     enabled=true
-    log("0.2.2-test armed 1 -> 2 | post NGPUpdate | text=off")
+    log("0.3.0-test armed 1 -> 2 | post NGPUpdate | text replacement=off")
 end
 return {install=install}

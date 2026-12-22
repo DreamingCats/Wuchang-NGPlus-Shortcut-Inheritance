@@ -1,5 +1,6 @@
 -- On-demand UE4SS console inspection. Never cache game objects between calls.
 local catalog = require("shortcut_catalog")
+local fields = require("shortcut_fields")
 local M = {}
 local command = "ngplus_shortcut_status"
 local registered = false
@@ -93,8 +94,8 @@ end
 
 local function report(args, log)
     local mode = (args[1] or ""):lower()
-    if #args > 1 or (mode ~= "" and mode ~= "all" and not catalog[mode]) then
-        log(command .. " [all|" .. table.concat(areas, "|") .. "]")
+    if #args > 1 or (mode ~= "" and mode ~= "all" and mode ~= "eligible" and not catalog[mode]) then
+        log(command .. " [all|" .. table.concat(areas, "|") .. "|eligible]")
         return
     end
     local context = safe(game)
@@ -110,8 +111,16 @@ local function report(args, log)
     end
     log(("周目=%s 章节=%s%s | 只读查询"):format(context.cycle or "?", chapter or "?",
         context.source or (not context.chapter and context.saved and " (存档重生点)" or "")))
-    if chapter ~= "1" then
-        log("仅支持第一章门目录，未读取其他章节的门。")
+    if mode=="eligible" or chapter ~= "1" then
+        local n=0
+        for _,f in ipairs(fields) do
+            if mode=="eligible" or tostring(f.chapter)==chapter then
+                n=n+1
+                local value=read(context.executor,f.slot,f.key)
+                log(("CH%d %s %s=%s"):format(f.chapter,f.area,f.name,value=="" and "无记录" or value or "?"))
+            end
+        end
+        log("白名单字段数="..n.."，不含钥匙。")
         return
     end
     live = live or liveDoors()
@@ -142,6 +151,15 @@ local function report(args, log)
         total,used,missing,unknown,total-used-missing-unknown,loaded,liveUsed))
     log("used 为使用标记，? 为未读到。无记录不代表门关闭。")
     for _, row in ipairs(rows) do log(row) end
+    local labels={bridges="反向吊桥",ladders="梯子",lifts="电梯",controls="外部拉杆"}
+    for _,f in ipairs(fields) do
+        if f.chapter==1 and labels[f.kind] and (mode=="all" or mode==f.area) then
+            local value=read(context.executor,f.slot,f.key)
+            local known=f.values[value] or (f.kind=="bridges" and value=="unused")
+            local status=value=="" and "无记录" or (known and value or "?")
+            log(("%s %s %s 保存=%s"):format(f.area,labels[f.kind],f.name,status))
+        end
+    end
     if mode == "" then log(command .. " all | " .. command .. " pyuan | " .. command .. " help") end
 end
 

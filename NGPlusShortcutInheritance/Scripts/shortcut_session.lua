@@ -1,6 +1,6 @@
--- Standalone Chapter 1 prototype. Only the first NG+ transition is enabled.
-local chapter = require("shortcut_chapter1")
-local route = chapter.policy({doors = true, keys = true})
+-- Chapter-specific allowlists share one transition. Only the first NG+ transition is enabled.
+local chapter = require("shortcut_policy")
+local route = chapter.policy(require("shortcut_settings"))
 local cycle = chapter.cycle
 
 local function new()
